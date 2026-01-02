@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>币安USDT现货价格监控</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .header .time {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-item .label {
+            font-size: 14px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        
+        .stat-item .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .table-wrapper {
+            padding: 0 20px 20px 20px;
+        }
+        
+        .table-header {
+            background: #f8f9fa;
+            padding: 15px 15px 15px 35px;
+            display: flex;
+            border-bottom: 2px solid #dee2e6;
+            font-weight: 600;
+            color: #495057;
+            font-size: 14px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        
+        .table-header-cell {
+            padding: 0 15px;
+            text-align: left;
+        }
+        
+        .table-header-cell:nth-child(1) {
+            width: 80px;
+            min-width: 80px;
+        }
+        
+        .table-header-cell:nth-child(2) {
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        .table-header-cell:nth-child(3) {
+            width: 200px;
+            min-width: 200px;
+        }
+        
+        .table-header-cell:nth-child(4) {
+            width: 150px;
+            min-width: 150px;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            max-height: 70vh;
+            overflow-y: auto;
+            padding: 0;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        
+        thead {
+            display: none; /* 隐藏原来的表头 */
+        }
+        
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e9ecef;
+            background: white;
+        }
+        
+        td:nth-child(1) {
+            width: 80px;
+            min-width: 80px;
+        }
+        
+        td:nth-child(2) {
+            min-width: 120px;
+        }
+        
+        td:nth-child(3) {
+            width: 200px;
+            min-width: 200px;
+        }
+        
+        td:nth-child(4) {
+            width: 150px;
+            min-width: 150px;
+        }
+        
+        tbody tr {
+            background: white;
+            display: flex;
+        }
+        
+        tbody tr td:nth-child(1) {
+            width: 80px;
+            min-width: 80px;
+            padding-left: 35px;
+        }
+        
+        tbody tr td:nth-child(2) {
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        tbody tr td:nth-child(3) {
+            width: 200px;
+            min-width: 200px;
+        }
+        
+        tbody tr td:nth-child(4) {
+            width: 150px;
+            min-width: 150px;
+        }
+        
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .symbol {
+            font-weight: bold;
+            color: #212529;
+            font-size: 15px;
+        }
+        
+        .price {
+            color: #495057;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .change {
+            font-weight: bold;
+            font-size: 15px;
+        }
+        
+        .change.positive {
+            color: #28a745;
+        }
+        
+        .change.negative {
+            color: #dc3545;
+        }
+        
+        .change.neutral {
+            color: #6c757d;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        
+        .refresh-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            padding: 8px 16px;
+            border-radius: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            font-size: 11px;
+            color: #6c757d;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        .refresh-indicator.visible {
+            opacity: 0.7;
+        }
+        
+        /* 数据更新时的平滑过渡效果 */
+        td, .stat-item .value {
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* 价格变化高亮效果 */
+        .price-updated {
+            background-color: rgba(40, 167, 69, 0.1) !important;
+            animation: highlight 1s ease-out;
+        }
+        
+        .price-downdated {
+            background-color: rgba(220, 53, 69, 0.1) !important;
+            animation: highlight 1s ease-out;
+        }
+        
+        @keyframes highlight {
+            0% { background-color: rgba(40, 167, 69, 0.3); }
+            100% { background-color: transparent; }
+        }
+        
+        /* 表格行平滑更新 */
+        tbody tr {
+            transition: opacity 0.2s ease;
+            display: flex;
+        }
+        
+        tbody tr td:nth-child(1) {
+            padding-left: 35px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .stats {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            table {
+                font-size: 12px;
+            }
+            
+            th, td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 币安USDT现货价格监控</h1>
+            <div class="time" id="currentTime">加载中...</div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <div class="label">监控币种数</div>
+                <div class="value" id="totalPairs">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="label">涨幅>30%</div>
+                <div class="value" id="highGainers" style="color: #28a745;">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="label">跌幅>30%</div>
+                <div class="value" id="highLosers" style="color: #dc3545;">-</div>
+            </div>
+        </div>
+        
+        <div class="refresh-indicator" id="refreshIndicator">🔄 数据更新中...</div>
+        
+        <div class="table-wrapper">
+            <div class="table-header">
+                <div class="table-header-cell">排名</div>
+                <div class="table-header-cell">币种</div>
+                <div class="table-header-cell">当前价格 (USDT)</div>
+                <div class="table-header-cell">30分钟涨跌幅</div>
+            </div>
+            <div class="table-container">
+                <table id="priceTable">
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="4" class="loading">正在加载数据...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 存储当前数据，用于对比变化
+        let currentPairsData = new Map();
+        let isUpdating = false;
+        
+        // 格式化价格显示
+        function formatPrice(price) {
+            return parseFloat(price).toLocaleString('zh-CN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 8
+            });
+        }
+        
+        // 更新单个表格行（只更新变化的数据）
+        function updateTableRow(row, pair, index, oldData) {
+            const cells = row.querySelectorAll('td');
+            
+            // 更新排名（如果变化）
+            if (cells[0].textContent != index + 1) {
+                cells[0].textContent = index + 1;
+            }
+            
+            // 更新价格（如果变化）
+            const newPrice = formatPrice(pair.price);
+            if (cells[2].textContent !== newPrice) {
+                const oldPrice = oldData ? parseFloat(oldData.price) : null;
+                const priceChanged = oldPrice && oldPrice !== parseFloat(pair.price);
+                
+                if (priceChanged) {
+                    // 添加高亮效果
+                    if (parseFloat(pair.price) > oldPrice) {
+                        cells[2].classList.add('price-updated');
+                        setTimeout(() => cells[2].classList.remove('price-updated'), 1000);
+                    } else if (parseFloat(pair.price) < oldPrice) {
+                        cells[2].classList.add('price-downdated');
+                        setTimeout(() => cells[2].classList.remove('price-downdated'), 1000);
+                    }
+                }
+                cells[2].textContent = newPrice;
+            }
+            
+            // 更新涨跌幅（如果变化）
+            const change = pair.change_30min;
+            const changeClass = change > 0 ? 'positive' : (change < 0 ? 'negative' : 'neutral');
+            const changeSymbol = change > 0 ? '+' : '';
+            const newChangeText = `${changeSymbol}${change.toFixed(2)}%`;
+            
+            if (cells[3].textContent !== newChangeText) {
+                cells[3].className = `change ${changeClass}`;
+                cells[3].textContent = newChangeText;
+            }
+        }
+        
+        // 更新页面数据（智能更新，不刷新整个页面）
+        function updateData() {
+            if (isUpdating) return; // 防止重复更新
+            isUpdating = true;
+            
+            // 显示更新指示器（淡入）
+            const indicator = document.getElementById('refreshIndicator');
+            indicator.classList.add('visible');
+            
+            fetch('/api/data')
+                .then(response => response.json())
+                .then(data => {
+                    // 保存当前滚动位置
+                    const tableContainer = document.querySelector('.table-container');
+                    const scrollTop = tableContainer.scrollTop;
+                    
+                    // 更新当前时间（平滑更新）
+                    const timeElement = document.getElementById('currentTime');
+                    timeElement.textContent = `当前时间: ${data.timestamp || '未知'}`;
+                    
+                    // 更新统计数据（平滑更新）
+                    const pairs = data.pairs || [];
+                    const totalPairsEl = document.getElementById('totalPairs');
+                    const highGainersEl = document.getElementById('highGainers');
+                    const highLosersEl = document.getElementById('highLosers');
+                    
+                    if (totalPairsEl.textContent != pairs.length) {
+                        totalPairsEl.textContent = pairs.length;
+                    }
+                    
+                    const highGainers = pairs.filter(p => p.change_30min > 30).length;
+                    const highLosers = pairs.filter(p => p.change_30min < -30).length;
+                    
+                    if (highGainersEl.textContent != highGainers) {
+                        highGainersEl.textContent = highGainers;
+                    }
+                    if (highLosersEl.textContent != highLosers) {
+                        highLosersEl.textContent = highLosers;
+                    }
+                    
+                    // 智能更新表格（只更新变化的数据）
+                    const tbody = document.getElementById('tableBody');
+                    const existingRows = Array.from(tbody.querySelectorAll('tr'));
+                    
+                    if (pairs.length === 0) {
+                        if (existingRows.length === 0 || existingRows[0].querySelector('.loading')) {
+                            tbody.innerHTML = '<tr style="display: flex;"><td colspan="4" class="loading" style="width: 100%; padding-left: 35px;">暂无数据</td></tr>';
+                        }
+                    } else {
+                        // 创建新的数据Map用于快速查找
+                        const newPairsMap = new Map(pairs.map((p, i) => [p.symbol, { ...p, index: i }]));
+                        
+                        // 更新现有行或创建新行
+                        pairs.forEach((pair, index) => {
+                            const oldData = currentPairsData.get(pair.symbol);
+                            let row = existingRows.find(r => {
+                                const symbolCell = r.querySelector('.symbol');
+                                return symbolCell && symbolCell.textContent === pair.symbol;
+                            });
+                            
+                            if (row) {
+                                // 行已存在，只更新变化的数据
+                                updateTableRow(row, pair, index, oldData);
+                            } else {
+                                // 创建新行
+                                const change = pair.change_30min;
+                                const changeClass = change > 0 ? 'positive' : (change < 0 ? 'negative' : 'neutral');
+                                const changeSymbol = change > 0 ? '+' : '';
+                                
+                                const newRow = document.createElement('tr');
+                                newRow.style.display = 'flex';
+                                newRow.innerHTML = `
+                                    <td>${index + 1}</td>
+                                    <td class="symbol">${pair.symbol}</td>
+                                    <td class="price">${formatPrice(pair.price)}</td>
+                                    <td class="change ${changeClass}">${changeSymbol}${change.toFixed(2)}%</td>
+                                `;
+                                
+                                // 插入到正确位置（保持排序）
+                                if (index < existingRows.length) {
+                                    tbody.insertBefore(newRow, existingRows[index] || null);
+                                } else {
+                                    tbody.appendChild(newRow);
+                                }
+                            }
+                        });
+                        
+                        // 删除不再存在的行
+                        existingRows.forEach(row => {
+                            const symbolCell = row.querySelector('.symbol');
+                            if (symbolCell && !newPairsMap.has(symbolCell.textContent)) {
+                                row.style.opacity = '0';
+                                setTimeout(() => row.remove(), 200);
+                            }
+                        });
+                        
+                        // 更新排序（如果顺序变化）
+                        const currentRows = Array.from(tbody.querySelectorAll('tr'));
+                        let needsReorder = false;
+                        pairs.forEach((pair, index) => {
+                            const row = currentRows.find(r => {
+                                const symbolCell = r.querySelector('.symbol');
+                                return symbolCell && symbolCell.textContent === pair.symbol;
+                            });
+                            if (row && currentRows.indexOf(row) !== index) {
+                                needsReorder = true;
+                            }
+                        });
+                        
+                        if (needsReorder) {
+                            // 重新排序：先移除所有行，再按新顺序添加
+                            const rowsMap = new Map();
+                            currentRows.forEach(row => {
+                                const symbolCell = row.querySelector('.symbol');
+                                if (symbolCell) {
+                                    rowsMap.set(symbolCell.textContent, row);
+                                }
+                            });
+                            
+                            tbody.innerHTML = '';
+                            pairs.forEach(pair => {
+                                const row = rowsMap.get(pair.symbol);
+                                if (row) {
+                                    tbody.appendChild(row);
+                                }
+                            });
+                        }
+                    }
+                    
+                    // 恢复滚动位置
+                    tableContainer.scrollTop = scrollTop;
+                    
+                    // 更新当前数据Map
+                    currentPairsData = new Map(pairs.map(p => [p.symbol, p]));
+                    
+                    // 隐藏更新指示器（淡出）
+                    setTimeout(() => {
+                        indicator.classList.remove('visible');
+                    }, 500);
+                    
+                    isUpdating = false;
+                })
+                .catch(error => {
+                    console.error('获取数据失败:', error);
+                    indicator.classList.remove('visible');
+                    isUpdating = false;
+                });
+        }
+        
+        // 页面加载时立即更新
+        updateData();
+        
+        // 每10秒自动更新一次（只更新数据，不刷新页面）
+        setInterval(updateData, 10000);
+        
+        // 实时更新时间显示（每秒更新，不影响其他内容）
+        setInterval(() => {
+            const now = new Date();
+            const timeStr = now.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            const timeElement = document.getElementById('currentTime');
+            if (timeElement && timeElement.textContent.includes('当前时间:')) {
+                timeElement.textContent = `当前时间: ${timeStr}`;
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
+

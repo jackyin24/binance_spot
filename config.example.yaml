@@ -1,0 +1,25 @@
+# 币安价格监控系统配置文件模板
+# 复制此文件为 config.yaml 并填入真实信息
+
+# 监控配置
+monitor:
+  update_interval: 10        # 更新间隔（秒）
+  time_window: 1800          # 时间窗口（秒），30分钟
+  alert_threshold: 30.0      # 涨幅阈值（%）
+  alert_cooldown: 21600      # 冷却时间（秒），6小时
+
+# 邮件配置
+email:
+  enabled: true
+  smtp_server: smtp.sina.com
+  smtp_port: 587
+  sender_email: your_email@sina.com
+  sender_password: your_password  # 授权码
+  receiver_email: receiver@example.com
+
+# Telegram配置
+telegram:
+  enabled: true
+  bot_token: "your_bot_token_here"
+  chat_id: "your_chat_id_here"
+
